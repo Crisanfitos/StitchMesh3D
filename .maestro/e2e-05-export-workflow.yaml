@@ -1,4 +1,5 @@
 appId: com.crisanfitos.stitchmesh3d
+name: "E2E 05: Flujo Completo de Exportación Técnica en 3 Etapas (SM-102)"
 ---
 - launchApp:
     clearState: false
@@ -8,7 +9,7 @@ appId: com.crisanfitos.stitchmesh3d
 - assertVisible:
     id: "workspace_screen"
 - assertVisible: "CAD WORKBENCH"
-# 1. Abrir diálogo de exportación técnica desde la barra superior
+# 1. Abrir diálogo de exportación técnica desde la barra superior (Etapa 1: CONFIGURATION)
 - tapOn:
     id: "topbar_export_btn"
 - assertVisible:
@@ -18,15 +19,23 @@ appId: com.crisanfitos.stitchmesh3d
     id: "export_option_pdf"
 - assertVisible:
     id: "export_option_3d"
-# 2. Desactivar y reactivar opción PDF para comprobar reactividad de selección
+# 2. Comprobar reactividad de selección de formatos
 - tapOn:
     id: "export_option_pdf"
 - tapOn:
     id: "export_option_pdf"
-# 3. Confirmar la exportación técnica
+# 3. Confirmar exportación técnica (Etapa 2: PROGRESS -> Etapa 3: SUCCESS)
 - tapOn:
     id: "export_confirm_btn"
-# 4. Verificar cierre del diálogo y permanencia en el Workbench
+- assertVisible:
+    text: "Exportación Completada"
+    timeout: 15000
+- takeScreenshot: "e2e_05_export_success_screen"
+# 4. Cerrar pantalla de resultado y verificar permanencia en el Workbench
+- tapOn:
+    text: "Listo"
+    optional: true
+- back
 - assertVisible:
     id: "workspace_screen"
 - assertVisible: "CAD WORKBENCH"
