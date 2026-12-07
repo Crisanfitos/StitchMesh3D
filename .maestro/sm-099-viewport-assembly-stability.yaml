@@ -1,0 +1,33 @@
+appId: com.crisanfitos.stitchmesh3d
+name: "SM-099 E2E: Estabilidad de Visor 3D y Ensamblador Filament tras múltiples navegaciones"
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    text: "Mis Proyectos"
+    timeout: 15000
+- tapOn:
+    id: "dashboard_fab_new_project"
+- tapOn:
+    id: "project_title_input"
+- inputText: "Filament Stability E2E"
+- tapOn:
+    id: "create_project_confirm_btn"
+- assertVisible:
+    text: "Filament Stability E2E"
+    timeout: 8000
+- tapOn:
+    id: "workspace_assembly_btn"
+- assertVisible:
+    id: "assembly_viewport_3d"
+    timeout: 8000
+- back
+- assertVisible:
+    text: "Filament Stability E2E"
+    timeout: 8000
+- tapOn:
+    id: "workspace_assembly_btn"
+- assertVisible:
+    id: "assembly_viewport_3d"
+    timeout: 8000
+- back

@@ -62,6 +62,7 @@ fun CrochetViewport3D(
     val choreographerCallbackRef = remember { arrayOfNulls<Choreographer.FrameCallback>(1) }
     val lightEntitiesRef = remember { arrayOf(IntArray(4)) }
     val indirectLightRef = remember { arrayOfNulls<IndirectLight>(1) }
+    val skyboxRef = remember { arrayOfNulls<Skybox>(1) }
     val isReleasedRef = remember { booleanArrayOf(false) }
 
     // Generar binario GLB de forma asíncrona fuera del hilo de UI (Dispatchers.Default) para evitar jank (RND-2, RF-3.5)
@@ -174,6 +175,13 @@ fun CrochetViewport3D(
                     } catch (_: Throwable) {}
                     indirectLightRef[0] = null
                     try {
+                        viewer.scene.skybox = null
+                        skyboxRef[0]?.let { sb ->
+                            viewer.engine.destroySkybox(sb)
+                        }
+                    } catch (_: Throwable) {}
+                    skyboxRef[0] = null
+                    try {
                         viewer.asset?.let { asset ->
                             viewer.scene.removeEntities(asset.entities)
                             viewer.scene.removeEntities(asset.lightEntities)
@@ -233,6 +241,7 @@ fun CrochetViewport3D(
                             .color(linearBg[0], linearBg[1], linearBg[2], linearBg[3])
                             .build(viewer.engine)
                         viewer.scene.skybox = skybox
+                        skyboxRef[0] = skybox
 
                         // Configurar oclusión ambiental SSAO y sombras PCF en la vista (SM-085)
                         try {
@@ -326,41 +335,16 @@ private fun applyCameraPreset(
     surfaceView: SurfaceView?,
     preset: CameraPreset,
     meshGeometry: MeshGeometry?,
-    manipulatorRef: Array<Manipulator?>
+    @Suppress("UNUSED_PARAMETER") manipulatorRef: Array<Manipulator?>
 ) {
     val bbox = meshGeometry?.computeBoundingBox() ?: BoundingBox3D(0f, 0f, 0f, 0f, 0f, 0f)
     val framing = MetricCameraFramingHelper.calculateFraming(bbox, preset)
 
-    if (surfaceView != null) {
-        try {
-            val width = surfaceView.width.coerceAtLeast(1)
-            val height = surfaceView.height.coerceAtLeast(1)
-            val newManipulator = Manipulator.Builder()
-                .viewport(width, height)
-                .targetPosition(framing.targetX, framing.targetY, framing.targetZ)
-                .orbitHomePosition(framing.eyeX, framing.eyeY, framing.eyeZ)
-                .upVector(framing.upX, framing.upY, framing.upZ)
-                .zoomSpeed(0.01f)
-                .orbitSpeed(0.005f, 0.005f)
-                .panning(true)
-                .build(Manipulator.Mode.ORBIT)
-
-            val manipulatorField = ModelViewer::class.java.getDeclaredField("cameraManipulator")
-            manipulatorField.isAccessible = true
-            manipulatorField.set(viewer, newManipulator)
-
-            val detectorField = ModelViewer::class.java.getDeclaredField("gestureDetector")
-            detectorField.isAccessible = true
-            detectorField.set(viewer, GestureDetector(surfaceView, newManipulator))
-
-            manipulatorRef[0] = newManipulator
-            return
-        } catch (_: Throwable) {
-            // Continuar con fallback directo
-        }
-    }
-
     try {
+        val width = (surfaceView?.width ?: 1920).coerceAtLeast(1)
+        val height = (surfaceView?.height ?: 1080).coerceAtLeast(1)
+        val aspect = width.toDouble() / height.toDouble()
+        viewer.camera.setLensProjection(28.0, aspect, 0.1, 5000.0)
         viewer.camera.lookAt(
             framing.eyeX.toDouble(), framing.eyeY.toDouble(), framing.eyeZ.toDouble(),
             framing.targetX.toDouble(), framing.targetY.toDouble(), framing.targetZ.toDouble(),
