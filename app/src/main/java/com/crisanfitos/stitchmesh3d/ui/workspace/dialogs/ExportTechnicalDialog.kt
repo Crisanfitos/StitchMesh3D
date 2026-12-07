@@ -29,6 +29,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -67,6 +68,8 @@ import com.crisanfitos.stitchmesh3d.ui.theme.StitchMeshTerracotta
 import com.crisanfitos.stitchmesh3d.ui.theme.StitchMeshTextDisabled
 import com.crisanfitos.stitchmesh3d.ui.theme.StitchMeshTextPrimary
 import com.crisanfitos.stitchmesh3d.ui.theme.StitchMeshTextSecondary
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -95,6 +98,14 @@ fun ExportTechnicalDialog(
     var configState by remember { mutableStateOf(ExportConfigurationState()) }
     var progressState by remember { mutableStateOf(ExportProgressState()) }
     var generatedFiles by remember { mutableStateOf<List<GeneratedExportFileUiModel>>(emptyList()) }
+    var exportJob by remember { mutableStateOf<Job?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            exportJob?.cancel()
+            exportJob = null
+        }
+    }
 
     val coroutineScope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -235,15 +246,20 @@ fun ExportTechnicalDialog(
                                                 ExportAssetFormat.GLTF_MESH in configState.selectedFormats
                                         )
                                         stage = ExportFlowStage.PROGRESS
-                                        coroutineScope.launch {
-                                            val files = TechnicalExportManager.executeExport(
-                                                context = context,
-                                                project = effectiveProject,
-                                                meshParts = meshParts,
-                                                config = configState
-                                            ) { p -> progressState = p }
-                                            generatedFiles = files
-                                            stage = ExportFlowStage.SUCCESS
+                                        exportJob?.cancel()
+                                        exportJob = coroutineScope.launch {
+                                            try {
+                                                val files = TechnicalExportManager.executeExport(
+                                                    context = context,
+                                                    project = effectiveProject,
+                                                    meshParts = meshParts,
+                                                    config = configState
+                                                ) { p -> progressState = p }
+                                                generatedFiles = files
+                                                stage = ExportFlowStage.SUCCESS
+                                            } catch (_: CancellationException) {
+                                                // Cancelado explícitamente por el usuario: permanecer en CONFIGURATION
+                                            }
                                         }
                                     }
                                 },
@@ -280,7 +296,11 @@ fun ExportTechnicalDialog(
             // Pantalla 14: Diálogo de compilación técnica con telemetría en tiempo real
             ExportProgressDialog(
                 state = progressState,
-                onCancelExport = { stage = ExportFlowStage.CONFIGURATION }
+                onCancelExport = {
+                    exportJob?.cancel()
+                    exportJob = null
+                    stage = ExportFlowStage.CONFIGURATION
+                }
             )
         }
 

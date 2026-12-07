@@ -160,33 +160,51 @@ fun WorkspaceScreen(
                 id = state.projectId,
                 title = state.projectTitle,
                 hookSizeMm = state.hookSizeMm,
+                customStitchWidthMm = state.customStitchWidthMm,
+                customStitchHeightMm = state.customStitchHeightMm,
                 isValid = state.validationStatus == LinterValidationStatus.VALID,
                 parts = domainParts
             )
         }
-        val meshParts = remember(state.parts, state.meshGeometry) {
-            state.parts.map { p ->
-                val geom = state.meshGeometry
-                if (geom != null && geom.vertexPositions.isNotEmpty()) {
-                    ExportableMeshPart(
-                        partId = p.id,
-                        name = p.name,
-                        colorHex = p.colorHex,
-                        positions = geom.vertexPositions,
-                        normals = geom.vertexNormals,
-                        uvs = geom.vertexUvs,
-                        indices = geom.indices
-                    )
+        val meshParts = remember(state.parts, state.selectedPartId, state.meshGeometry, state.projectId) {
+            val snapshotTransforms = ProjectPartsSessionStore
+                .getSnapshot(state.projectId)
+                ?.transformsByPartId
+                .orEmpty()
+            state.parts.mapIndexed { idx, p ->
+                val t = snapshotTransforms[p.id]
+                val useActiveGeom = p.id == state.selectedPartId &&
+                    state.meshGeometry != null &&
+                    state.meshGeometry!!.vertexPositions.isNotEmpty()
+                val geom = if (useActiveGeom) {
+                    state.meshGeometry!!
                 } else {
-                    ExportableMeshPart(
-                        partId = p.id,
-                        name = p.name,
-                        colorHex = p.colorHex,
-                        positions = floatArrayOf(0f, 0f, 0f, 10f, 0f, 0f, 0f, 10f, 0f),
-                        normals = floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 0f, 0f, 1f),
-                        indices = intArrayOf(0, 1, 2)
+                    com.crisanfitos.stitchmesh3d.ui.assembly.components.AssemblyMeshCombiner.createDefaultPartMesh(
+                        com.crisanfitos.stitchmesh3d.ui.assembly.components.SceneGraphItem(
+                            id = p.id,
+                            name = p.name,
+                            colorHex = p.colorHex,
+                            roundCount = p.roundCount,
+                            topologyType = p.topologyType
+                        )
                     )
                 }
+                ExportableMeshPart(
+                    partId = p.id,
+                    name = p.name,
+                    colorHex = p.colorHex,
+                    positions = geom.vertexPositions,
+                    normals = geom.vertexNormals,
+                    uvs = geom.vertexUvs,
+                    indices = geom.indices,
+                    translateXMm = t?.posX ?: (idx * 35f),
+                    translateYMm = t?.posY ?: 0f,
+                    translateZMm = t?.posZ ?: 0f,
+                    rotateXDeg = t?.rotX ?: 0f,
+                    rotateYDeg = t?.rotY ?: 0f,
+                    rotateZDeg = t?.rotZ ?: 0f,
+                    isMirrored = t?.isMirrored ?: false
+                )
             }
         }
 

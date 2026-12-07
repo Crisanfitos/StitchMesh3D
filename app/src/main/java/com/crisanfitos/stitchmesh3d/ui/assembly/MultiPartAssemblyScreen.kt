@@ -500,11 +500,29 @@ fun MultiPartAssemblyScreen(
     }
 
     if (showExportDialog) {
+        val sessionRoundsByPart = com.crisanfitos.stitchmesh3d.ui.workspace.ProjectPartsSessionStore
+            .getSnapshot(state.projectId)
+            ?.roundsByPartId
+            .orEmpty()
         val domainParts = state.parts.mapIndexed { idx, part ->
+            val rounds = sessionRoundsByPart[part.id]?.mapIndexed { rIdx, r ->
+                com.crisanfitos.stitchmesh3d.domain.model.PatternRound(
+                    id = r.id,
+                    partId = part.id,
+                    roundNumber = rIdx + 1,
+                    rawInstruction = r.rawInstruction,
+                    colorHex = r.colorHex ?: part.colorHex,
+                    consumedStitches = r.consumedStitches,
+                    producedStitches = r.producedStitches,
+                    declaredStitches = r.declaredStitches,
+                    isValid = r.isValid
+                )
+            } ?: emptyList()
             ProjectPart(
                 id = part.id,
                 projectId = state.projectId,
                 name = part.name,
+                topologyType = part.topologyType,
                 sortOrder = idx,
                 transformPositionX = state.transformsByPartId[part.id]?.posX ?: 0f,
                 transformPositionY = state.transformsByPartId[part.id]?.posY ?: 0f,
@@ -512,7 +530,8 @@ fun MultiPartAssemblyScreen(
                 transformRotationX = state.transformsByPartId[part.id]?.rotX ?: 0f,
                 transformRotationY = state.transformsByPartId[part.id]?.rotY ?: 0f,
                 transformRotationZ = state.transformsByPartId[part.id]?.rotZ ?: 0f,
-                isValid = true
+                isValid = rounds.all { it.isValid },
+                rounds = rounds
             )
         }
         val currentProject = remember(state) {

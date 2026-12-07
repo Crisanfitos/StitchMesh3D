@@ -1,0 +1,28 @@
+appId: com.crisanfitos.stitchmesh3d
+name: "SM-098 E2E: Exportación técnica completa con selector de resolución y pantalla de resultado"
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    text: "Mis Proyectos"
+    timeout: 15000
+- tapOn:
+    id: "dashboard_fab_new_project"
+- tapOn:
+    id: "project_title_input"
+- inputText: "Export SAF E2E"
+- tapOn:
+    id: "create_project_confirm_btn"
+- assertVisible:
+    text: "Export SAF E2E"
+    timeout: 8000
+- tapOn:
+    id: "workspace_export_btn"
+- assertVisible:
+    id: "export_confirm_btn"
+    timeout: 5000
+- tapOn:
+    id: "export_confirm_btn"
+- assertVisible:
+    text: "Exportación Completada"
+    timeout: 15000
