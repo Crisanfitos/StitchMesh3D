@@ -91,6 +91,8 @@ import kotlin.math.sin
  * - Ciclo de vida robusto e idempotente libre de fugas nativas o cierres inesperados.
  */
 @SuppressLint("ClickableViewAccessibility")
+internal const val ASSEMBLY_REBUILD_DEBOUNCE_MS = 48L
+
 @Composable
 fun AssemblyViewport3D(
     parts: List<SceneGraphItem>,
@@ -126,13 +128,19 @@ fun AssemblyViewport3D(
     val manipulatorRef = remember { arrayOfNulls<Manipulator>(1) }
     val surfaceViewRef = remember { arrayOfNulls<SurfaceView>(1) }
     val choreographerCallbackRef = remember { arrayOfNulls<Choreographer.FrameCallback>(1) }
+    val lightEntitiesRef = remember { arrayOf(IntArray(4)) }
+    val indirectLightRef = remember { arrayOfNulls<IndirectLight>(1) }
+    val skyboxRef = remember { arrayOfNulls<Skybox>(1) }
     val isReleasedRef = remember { booleanArrayOf(false) }
 
-    // Generar geometría ensamblada en segundo plano (Dispatchers.Default, RF-3.5, RND-2)
+    // Generar geometría ensamblada en segundo plano con debounce para evitar reconstruir GLB por cada píxel de gizmo (SM-099)
     var glbBuffer by remember { mutableStateOf<ByteBuffer?>(null) }
     var combinedSceneMesh by remember { mutableStateOf<MeshGeometry?>(null) }
 
     LaunchedEffect(parts, transformsByPartId, meshesByPartId, isIsolatedMode, selectedPartId, isWireframe) {
+        if (glbBuffer != null) {
+            kotlinx.coroutines.delay(ASSEMBLY_REBUILD_DEBOUNCE_MS)
+        }
         val combined = withContext(Dispatchers.Default) {
             AssemblyMeshCombiner.combineParts(
                 parts = parts,
@@ -213,10 +221,37 @@ fun AssemblyViewport3D(
 
                 val viewer = modelViewerRef[0]
                 if (viewer != null) {
+                    val lights = lightEntitiesRef[0]
+                    for (i in lights.indices) {
+                        val light = lights[i]
+                        if (light != 0) {
+                            try { viewer.scene.removeEntity(light) } catch (_: Throwable) {}
+                            try { EntityManager.get().destroy(light) } catch (_: Throwable) {}
+                            lights[i] = 0
+                        }
+                    }
                     try {
-                        viewer.destroyModel()
+                        viewer.scene.indirectLight = null
+                        indirectLightRef[0]?.let { ibl ->
+                            viewer.engine.destroyIndirectLight(ibl)
+                        }
+                    } catch (_: Throwable) {}
+                    indirectLightRef[0] = null
+                    try {
+                        viewer.scene.skybox = null
+                        skyboxRef[0]?.let { sb ->
+                            viewer.engine.destroySkybox(sb)
+                        }
+                    } catch (_: Throwable) {}
+                    skyboxRef[0] = null
+                    try {
+                        viewer.asset?.let { asset ->
+                            viewer.scene.removeEntities(asset.entities)
+                            viewer.scene.removeEntities(asset.lightEntities)
+                        }
                     } catch (_: Throwable) {}
                 }
+                choreographerCallbackRef[0] = null
                 modelViewerRef[0] = null
                 manipulatorRef[0] = null
                 surfaceViewRef[0] = null
@@ -254,12 +289,14 @@ fun AssemblyViewport3D(
 
                     // Fondo exacto #121316 con conversión lineal IEC 61966-2-1
                     val linearBg = ColorSpaceHelper.hexToLinearRgba("#121316")
-                    viewer.scene.skybox = Skybox.Builder()
+                    val skybox = Skybox.Builder()
                         .color(linearBg[0], linearBg[1], linearBg[2], linearBg[3])
                         .build(viewer.engine)
+                    viewer.scene.skybox = skybox
+                    skyboxRef[0] = skybox
 
                     // Rig de iluminación de estudio fotográfico textil calibrado
-                    val lightEntities = IntArray(4)
+                    val lightEntities = lightEntitiesRef[0]
                     val r = StudioLightingConfig.CALIBRATED_TEXTILE
                     val directionalSpecs = r.directionalLights
 
@@ -297,6 +334,7 @@ fun AssemblyViewport3D(
                         .intensity(r.indirectLightIntensityLux)
                         .build(viewer.engine)
                     viewer.scene.indirectLight = indirectLight
+                    indirectLightRef[0] = indirectLight
 
                     val choreographer = Choreographer.getInstance()
                     val frameCallback = object : Choreographer.FrameCallback {
@@ -315,6 +353,9 @@ fun AssemblyViewport3D(
                     t.printStackTrace()
                 }
                 surfaceView
+            },
+            onRelease = {
+                performTeardown()
             },
             modifier = Modifier.fillMaxSize()
         )
