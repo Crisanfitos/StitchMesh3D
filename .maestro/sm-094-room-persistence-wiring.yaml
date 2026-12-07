@@ -1,0 +1,35 @@
+appId: com.crisanfitos.stitchmesh3d
+name: "SM-094 E2E: Hilt ViewModel & Room Persistence Wiring across Workspace and Assembly"
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    text: "Mis Proyectos"
+    timeout: 15000
+- tapOn:
+    id: "dashboard_fab_new_project"
+- assertVisible:
+    text: "Nuevo Proyecto CAD"
+    timeout: 5000
+- tapOn:
+    id: "project_title_input"
+- inputText: "Zorro Room E2E"
+- tapOn:
+    id: "create_project_confirm_btn"
+- assertVisible:
+    text: "Zorro Room E2E"
+    timeout: 8000
+- tapOn:
+    id: "workspace_add_round_btn"
+- tapOn:
+    id: "workspace_assembly_btn"
+- assertVisible:
+    id: "assembly_top_bar"
+    timeout: 8000
+- back
+- back
+- stopApp
+- launchApp
+- assertVisible:
+    text: "Zorro Room E2E"
+    timeout: 15000

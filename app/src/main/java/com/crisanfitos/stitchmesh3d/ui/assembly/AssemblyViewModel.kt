@@ -1,26 +1,39 @@
 package com.crisanfitos.stitchmesh3d.ui.assembly
 
 import androidx.compose.ui.geometry.Offset
+import androidx.lifecycle.viewModelScope
 import com.crisanfitos.stitchmesh3d.core.mvi.BaseViewModel
+import com.crisanfitos.stitchmesh3d.data.sync.SyncEngine
+import com.crisanfitos.stitchmesh3d.di.DefaultDispatcher
 import com.crisanfitos.stitchmesh3d.domain.model.PartTopologyType
 import com.crisanfitos.stitchmesh3d.domain.model.ProjectPart
+import com.crisanfitos.stitchmesh3d.domain.repository.ProjectRepository
 import com.crisanfitos.stitchmesh3d.ui.assembly.components.AssemblyMeshCombiner
 import com.crisanfitos.stitchmesh3d.ui.assembly.components.PartTransformState
 import com.crisanfitos.stitchmesh3d.ui.assembly.components.SceneGraphItem
 import com.crisanfitos.stitchmesh3d.ui.workspace.ProjectAssemblySnapshot
 import com.crisanfitos.stitchmesh3d.ui.workspace.ProjectPartsSessionStore
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.util.UUID
 import javax.inject.Inject
 
 /**
  * ViewModel que gestiona la máquina de estados del ensamblador CAD multipieza 3D (MVI),
  * conectando el árbol Scene Graph, la manipulación mediante gizmo 3D y el inspector numérico.
- * Conforme a Stitch Screen 14f11294, PRD RF-4.1..4.3 y SM-055.
+ * Conforme a Stitch Screen 14f11294, PRD RF-4.1..4.3 y SM-055 / SM-094.
  */
 @HiltViewModel
-class AssemblyViewModel @Inject constructor() :
-    BaseViewModel<AssemblyState, AssemblyIntent, AssemblyEffect>(AssemblyState()) {
+class AssemblyViewModel @Inject constructor(
+    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+    private val projectRepository: ProjectRepository? = null,
+    private val syncEngine: SyncEngine? = null
+) : BaseViewModel<AssemblyState, AssemblyIntent, AssemblyEffect>(AssemblyState()) {
+
+    constructor() : this(Dispatchers.Default, null, null)
+    constructor(projectRepository: ProjectRepository?) : this(Dispatchers.Default, projectRepository, null)
 
     init {
         loadDefaultAmigurumiAssembly()
@@ -31,17 +44,23 @@ class AssemblyViewModel @Inject constructor() :
             is AssemblyIntent.LoadProject -> {
                 if (intent.projectId.isNotBlank()) {
                     val snapshot = ProjectPartsSessionStore.getSnapshot(intent.projectId)
-                        ?: ProjectPartsSessionStore.getSnapshot("proj-default")
                     if (snapshot != null && snapshot.parts.isNotEmpty()) {
                         applySnapshotToState(intent.projectId, snapshot)
+                    } else if (projectRepository != null) {
+                        loadProjectFromRepository(intent.projectId)
                     } else {
-                        setState {
-                            copy(
-                                projectId = intent.projectId,
-                                projectTitle = if (projectTitle.isBlank() || projectTitle == "Proyecto Amigurumi") {
-                                    "Proyecto ${intent.projectId}"
-                                } else projectTitle
-                            )
+                        val fallbackSnapshot = ProjectPartsSessionStore.getSnapshot("proj-default")
+                        if (fallbackSnapshot != null && fallbackSnapshot.parts.isNotEmpty()) {
+                            applySnapshotToState(intent.projectId, fallbackSnapshot)
+                        } else {
+                            setState {
+                                copy(
+                                    projectId = intent.projectId,
+                                    projectTitle = if (projectTitle.isBlank() || projectTitle == "Proyecto Amigurumi") {
+                                        "Proyecto ${intent.projectId}"
+                                    } else projectTitle
+                                )
+                            }
                         }
                     }
                 }
@@ -419,6 +438,80 @@ class AssemblyViewModel @Inject constructor() :
         )
     }
 
+    private fun loadProjectFromRepository(projectId: String) {
+        val repo = projectRepository ?: return
+        viewModelScope.launch(defaultDispatcher) {
+            val project = runCatching { repo.getProjectById(projectId) }.getOrNull()
+            if (project != null && project.parts.isNotEmpty()) {
+                val sceneItems = project.parts.mapIndexed { index, part ->
+                    SceneGraphItem(
+                        id = part.id,
+                        name = part.name,
+                        parentId = if (index == 0) null else project.parts.first().id,
+                        depth = if (index == 0) 0 else 1,
+                        isVisible = true,
+                        isLocked = false,
+                        colorHex = part.rounds.firstOrNull()?.colorHex ?: "#E06D53",
+                        roundCount = part.rounds.size,
+                        stitchCount = part.rounds.sumOf { it.producedStitches },
+                        topologyType = part.topologyType,
+                        hasChildren = index == 0 && project.parts.size > 1,
+                        isExpanded = true
+                    )
+                }
+                val savedTransforms = project.parts.associate { part ->
+                    part.id to PartTransformState(
+                        partId = part.id,
+                        partName = part.name,
+                        posX = part.transformPositionX,
+                        posY = part.transformPositionY,
+                        posZ = part.transformPositionZ,
+                        rotX = part.transformRotationX,
+                        rotY = part.transformRotationY,
+                        rotZ = part.transformRotationZ
+                    )
+                }
+                val hasSavedPositions = savedTransforms.values.any {
+                    it.posX != 0f || it.posY != 0f || it.posZ != 0f ||
+                        it.rotX != 0f || it.rotY != 0f || it.rotZ != 0f
+                }
+                val resolvedTransforms = AssemblyLayoutPlanner.computeShelfLayout(
+                    parts = sceneItems,
+                    existingTransforms = if (hasSavedPositions) savedTransforms else emptyMap(),
+                    forceRealignAll = false
+                )
+                val meshes = sceneItems.associate { part ->
+                    part.id to AssemblyMeshCombiner.createDefaultPartMesh(part)
+                }
+                setState {
+                    copy(
+                        projectId = project.id,
+                        projectTitle = project.title,
+                        parts = sceneItems,
+                        transformsByPartId = resolvedTransforms,
+                        selectedPartId = sceneItems.firstOrNull()?.id ?: "",
+                        meshesByPartId = meshes
+                    )
+                }
+                ProjectPartsSessionStore.publishFromAssembly(
+                    projectId = project.id,
+                    projectTitle = project.title,
+                    sceneItems = sceneItems,
+                    transformsByPartId = resolvedTransforms
+                )
+            } else {
+                setState {
+                    copy(
+                        projectId = projectId,
+                        projectTitle = if (projectTitle.isBlank() || projectTitle == "Proyecto Amigurumi") {
+                            "Proyecto $projectId"
+                        } else projectTitle
+                    )
+                }
+            }
+        }
+    }
+
     private fun publishAssemblySessionIfLinked() {
         val currentState = state.value
         if (currentState.projectId.isNotBlank()) {
@@ -428,6 +521,46 @@ class AssemblyViewModel @Inject constructor() :
                 sceneItems = currentState.parts,
                 transformsByPartId = currentState.transformsByPartId
             )
+            persistAssemblyToRoom(currentState)
+        }
+    }
+
+    private fun persistAssemblyToRoom(currentState: AssemblyState) {
+        val repo = projectRepository ?: return
+        if (currentState.projectId.isBlank()) return
+        viewModelScope.launch(defaultDispatcher) {
+            runCatching {
+                val existing = repo.getProjectById(currentState.projectId) ?: return@runCatching
+                val existingById = existing.parts.associateBy { it.id }
+                val now = System.currentTimeMillis()
+                val updatedParts = currentState.parts.mapIndexed { idx, sceneItem ->
+                    val existingPart = existingById[sceneItem.id]
+                    val t = currentState.transformsByPartId[sceneItem.id]
+                    ProjectPart(
+                        id = sceneItem.id,
+                        projectId = existing.id,
+                        name = sceneItem.name,
+                        topologyType = sceneItem.topologyType,
+                        sortOrder = idx,
+                        transformPositionX = t?.posX ?: existingPart?.transformPositionX ?: 0f,
+                        transformPositionY = t?.posY ?: existingPart?.transformPositionY ?: 0f,
+                        transformPositionZ = t?.posZ ?: existingPart?.transformPositionZ ?: 0f,
+                        transformRotationX = t?.rotX ?: existingPart?.transformRotationX ?: 0f,
+                        transformRotationY = t?.rotY ?: existingPart?.transformRotationY ?: 0f,
+                        transformRotationZ = t?.rotZ ?: existingPart?.transformRotationZ ?: 0f,
+                        isValid = existingPart?.isValid ?: true,
+                        createdAt = existingPart?.createdAt ?: now,
+                        rounds = existingPart?.rounds ?: emptyList()
+                    )
+                }
+                repo.insertOrUpdateProject(
+                    existing.copy(
+                        updatedAt = now,
+                        parts = updatedParts
+                    )
+                )
+                syncEngine?.markPendingChanges()
+            }
         }
     }
 

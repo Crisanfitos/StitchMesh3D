@@ -109,6 +109,56 @@ class ProjectRepositoryTest {
         val updatedList = repository.getAllProjectsFlow().first()
         assertEquals(2, updatedList.size)
     }
+
+    @Test
+    fun `insertOrUpdateProject deletes removed parts and clears rounds when part rounds become empty`() = runBlocking {
+        val part1 = ProjectPart(
+            id = "part-1",
+            projectId = "p-atomic",
+            name = "Cabeza",
+            rounds = listOf(
+                PatternRound(
+                    id = "r-1",
+                    partId = "part-1",
+                    roundNumber = 1,
+                    rawInstruction = "AM 6 pb",
+                    producedStitches = 6,
+                    declaredStitches = 6
+                )
+            )
+        )
+        val part2 = ProjectPart(
+            id = "part-2",
+            projectId = "p-atomic",
+            name = "Oreja",
+            rounds = listOf(
+                PatternRound(
+                    id = "r-2",
+                    partId = "part-2",
+                    roundNumber = 1,
+                    rawInstruction = "AM 4 pb",
+                    producedStitches = 4,
+                    declaredStitches = 4
+                )
+            )
+        )
+        val initial = Project(
+            id = "p-atomic",
+            title = "Oso",
+            hookSizeMm = 3.5f,
+            parts = listOf(part1, part2)
+        )
+        repository.insertOrUpdateProject(initial)
+        assertEquals(2, repository.getProjectById("p-atomic")!!.parts.size)
+
+        val updated = initial.copy(parts = listOf(part1.copy(rounds = emptyList())))
+        repository.insertOrUpdateProject(updated)
+
+        val reloaded = repository.getProjectById("p-atomic")!!
+        assertEquals(1, reloaded.parts.size)
+        assertEquals("part-1", reloaded.parts.first().id)
+        assertEquals(0, reloaded.parts.first().rounds.size)
+    }
 }
 
 // Fakes para testing aislado de repositorio
@@ -173,6 +223,10 @@ private class FakeProjectPartDao : ProjectPartDao {
 
     override fun getPartsForProjectFlow(projectId: String): Flow<List<ProjectPartEntity>> {
         return MutableStateFlow(parts.values.filter { it.projectId == projectId })
+    }
+
+    override suspend fun getPartIdsForProject(projectId: String): List<String> {
+        return parts.values.filter { it.projectId == projectId }.map { it.id }
     }
 
     override suspend fun getPartById(id: String): ProjectPartEntity? = parts[id]

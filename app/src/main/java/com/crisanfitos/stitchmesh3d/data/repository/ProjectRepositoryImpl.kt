@@ -67,11 +67,14 @@ class ProjectRepositoryImpl(
     override suspend fun insertOrUpdateProject(project: Project) {
         runInTransaction {
             projectDao.insertProject(project.toEntity())
+            val existingPartIds = projectPartDao.getPartIdsForProject(project.id).toSet()
+            val incomingPartIds = project.parts.map { it.id }.toSet()
+            for (stalePartId in existingPartIds - incomingPartIds) {
+                projectPartDao.deletePartById(stalePartId)
+            }
             for (part in project.parts) {
                 projectPartDao.insertPart(part.toEntity())
-                if (part.rounds.isNotEmpty()) {
-                    patternRoundDao.replaceRoundsForPart(part.id, part.rounds.map { it.toEntity() })
-                }
+                patternRoundDao.replaceRoundsForPart(part.id, part.rounds.map { it.toEntity() })
             }
         }
     }
