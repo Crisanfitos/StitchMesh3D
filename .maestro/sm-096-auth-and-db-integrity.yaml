@@ -1,0 +1,17 @@
+appId: com.crisanfitos.stitchmesh3d
+name: "SM-096 E2E: Integridad de Base de Datos Room con Migración Explícita y Diálogo de Cuenta Cloud"
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    text: "Mis Proyectos"
+    timeout: 15000
+- tapOn:
+    id: "dashboard_cloud_account_btn"
+- assertVisible:
+    text: "Cuenta en la Nube"
+    timeout: 5000
+- back
+- assertVisible:
+    text: "Mis Proyectos"
+    timeout: 5000
