@@ -6,17 +6,29 @@ import com.crisanfitos.stitchmesh3d.core.gauge.YarnGaugeRegistry
 import com.crisanfitos.stitchmesh3d.core.gauge.model.TensionCalibrationResult
 import com.crisanfitos.stitchmesh3d.core.gauge.model.YarnGaugeStandard
 import com.crisanfitos.stitchmesh3d.core.mvi.BaseViewModel
+import com.crisanfitos.stitchmesh3d.data.sync.SyncEngine
+import com.crisanfitos.stitchmesh3d.di.DefaultDispatcher
+import com.crisanfitos.stitchmesh3d.domain.repository.ProjectRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
 /**
- * ViewModel que gestiona la calibración manual de muestra de tensión 10x10 cm (RF-2.3).
+ * ViewModel que gestiona la calibración manual de muestra de tensión 10x10 cm (RF-2.3, SM-095).
  */
 @HiltViewModel
-class TensionViewModel @Inject constructor() :
-    BaseViewModel<TensionState, TensionIntent, TensionEffect>(TensionState()) {
+class TensionViewModel @Inject constructor(
+    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
+    private val projectRepository: ProjectRepository? = null,
+    private val syncEngine: SyncEngine? = null
+) : BaseViewModel<TensionState, TensionIntent, TensionEffect>(TensionState()) {
+
+    constructor() : this(Dispatchers.Default, null, null)
+    constructor(projectRepository: ProjectRepository?) : this(Dispatchers.Default, projectRepository, null)
 
     companion object {
         const val MIN_STITCHES_COUNT = 3
@@ -35,6 +47,7 @@ class TensionViewModel @Inject constructor() :
 
     override fun processIntent(intent: TensionIntent) {
         when (intent) {
+            is TensionIntent.LoadProject -> loadProjectCalibration(intent.projectId)
             is TensionIntent.SelectStandard -> onStandardSelected(intent.standard)
             TensionIntent.IncrementStitches -> updateStitches(state.value.stitchesIn10Cm + 1)
             TensionIntent.DecrementStitches -> updateStitches(state.value.stitchesIn10Cm - 1)
@@ -191,11 +204,66 @@ class TensionViewModel @Inject constructor() :
         )
     }
 
+    private fun loadProjectCalibration(projectId: String?) {
+        setState { copy(projectId = projectId) }
+        val repo = projectRepository ?: return
+        if (projectId.isNullOrBlank()) return
+
+        viewModelScope.launch {
+            val project = withContext(defaultDispatcher) {
+                runCatching { repo.getProjectById(projectId) }.getOrNull()
+            } ?: return@launch
+
+            val matchedStandard = state.value.availableStandards.firstOrNull {
+                it.yarnWeightCategory == project.yarnWeightCategory
+            } ?: state.value.selectedStandard
+
+            val loadedStitches = project.customStitchWidthMm
+                ?.takeIf { it > 0f }
+                ?.let { (100f / it).roundToInt().coerceIn(MIN_STITCHES_COUNT, MAX_STITCHES_COUNT) }
+                ?: (100f / matchedStandard.stitchWidthMm).roundToInt().coerceIn(MIN_STITCHES_COUNT, MAX_STITCHES_COUNT)
+
+            val loadedRounds = project.customStitchHeightMm
+                ?.takeIf { it > 0f }
+                ?.let { (100f / it).roundToInt().coerceIn(MIN_ROUNDS_COUNT, MAX_ROUNDS_COUNT) }
+                ?: (100f / matchedStandard.stitchHeightMm).roundToInt().coerceIn(MIN_ROUNDS_COUNT, MAX_ROUNDS_COUNT)
+
+            setState {
+                copy(
+                    projectId = project.id,
+                    selectedStandard = matchedStandard,
+                    stitchesIn10Cm = loadedStitches,
+                    roundsIn10Cm = loadedRounds
+                )
+            }
+            recalculate(loadedStitches, loadedRounds, matchedStandard)
+        }
+    }
+
     private fun applyCalibration() {
         val result = state.value.calibrationResult
         if (result != null) {
-            setState { copy(isSaved = true) }
+            val targetProjectId = state.value.projectId
+            val repo = projectRepository
             viewModelScope.launch {
+                if (!targetProjectId.isNullOrBlank() && repo != null) {
+                    withContext(defaultDispatcher) {
+                        runCatching {
+                            val existing = repo.getProjectById(targetProjectId)
+                            if (existing != null) {
+                                repo.insertOrUpdateProject(
+                                    existing.copy(
+                                        customStitchWidthMm = result.customStandard.stitchWidthMm,
+                                        customStitchHeightMm = result.customStandard.stitchHeightMm,
+                                        updatedAt = System.currentTimeMillis()
+                                    )
+                                )
+                                syncEngine?.markPendingChanges()
+                            }
+                        }
+                    }
+                }
+                setState { copy(isSaved = true) }
                 sendEffect(TensionEffect.ShowSnackbar("Tensión de muestra 10×10 cm calibrada correctamente"))
                 sendEffect(TensionEffect.NavigateBack)
             }

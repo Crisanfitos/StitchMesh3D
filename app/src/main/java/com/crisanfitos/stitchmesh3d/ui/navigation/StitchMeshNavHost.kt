@@ -99,7 +99,7 @@ fun StitchMeshNavHost(
                     navController.popBackStack()
                 },
                 onCalibrateTension = {
-                    navController.navigate(StitchMeshDestination.TensionCalibration.route)
+                    navController.navigate(StitchMeshDestination.TensionCalibration.createRoute(projectId))
                 },
                 onNavigateToAssembly = {
                     val targetId = projectId ?: "amigurumi-project"
@@ -110,9 +110,20 @@ fun StitchMeshNavHost(
         }
 
         // 4. Calibración de Tensión (10x10 cm Swatch) & Comparativa Paramétrica
-        composable(route = StitchMeshDestination.TensionCalibration.route) {
+        composable(
+            route = StitchMeshDestination.TensionCalibration.route,
+            arguments = listOf(
+                navArgument(StitchMeshDestination.TensionCalibration.ARG_PROJECT_ID) {
+                    type = NavType.StringType
+                    nullable = true
+                    defaultValue = null
+                }
+            )
+        ) { backStackEntry ->
+            val projectId = backStackEntry.arguments?.getString(StitchMeshDestination.TensionCalibration.ARG_PROJECT_ID)
             val tensionViewModel: com.crisanfitos.stitchmesh3d.ui.tension.TensionViewModel = hiltViewModel()
             com.crisanfitos.stitchmesh3d.ui.tension.TensionCalibratorScreen(
+                projectId = projectId,
                 onBackClick = { navController.popBackStack() },
                 viewModel = tensionViewModel
             )

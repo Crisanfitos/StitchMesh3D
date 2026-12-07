@@ -37,6 +37,7 @@ data class TensionScaleComparison(
  * Estado inmutable de la pantalla de Calibración de Tensión (Muestra 10x10 cm).
  */
 data class TensionState(
+    val projectId: String? = null,
     val selectedStandard: YarnGaugeStandard = YarnGaugeRegistry.DEFAULT_STANDARD,
     val availableStandards: List<YarnGaugeStandard> = YarnGaugeRegistry.getAllStandards(),
     val stitchesIn10Cm: Int = 16,
@@ -51,6 +52,7 @@ data class TensionState(
  * Intenciones de usuario para la interacción con la muestra de tensión.
  */
 sealed interface TensionIntent : ViewIntent {
+    data class LoadProject(val projectId: String?) : TensionIntent
     data class SelectStandard(val standard: YarnGaugeStandard) : TensionIntent
     data object IncrementStitches : TensionIntent
     data object DecrementStitches : TensionIntent

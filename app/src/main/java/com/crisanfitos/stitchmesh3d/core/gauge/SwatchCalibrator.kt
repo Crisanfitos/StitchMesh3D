@@ -30,7 +30,32 @@ object SwatchCalibrator {
     ): Result<TensionCalibrationResult> {
         val stitchWidthMm = (input.measuredWidthCm * 10f) / input.stitchesCount.toFloat()
         val stitchHeightMm = (input.measuredHeightCm * 10f) / input.roundsCount.toFloat()
+        return calibrateFromDimensions(stitchWidthMm, stitchHeightMm, baseStandard)
+    }
 
+    /**
+     * Calibra la tensión a partir de una muestra clásica de 10x10 cm,
+     * donde el usuario cuenta cuántos puntos y vueltas caben en 10 cm (con soporte decimal).
+     */
+    fun calibrateFrom10x10Cm(
+        stitchesIn10Cm: Float,
+        roundsIn10Cm: Float,
+        baseStandard: YarnGaugeStandard = YarnGaugeRegistry.DEFAULT_STANDARD
+    ): Result<TensionCalibrationResult> {
+        if (stitchesIn10Cm <= 0f || roundsIn10Cm <= 0f) {
+            return Result.failure(IllegalArgumentException("El número de puntos y vueltas debe ser mayor que 0"))
+        }
+
+        val stitchWidthMm = 100f / stitchesIn10Cm
+        val stitchHeightMm = 100f / roundsIn10Cm
+        return calibrateFromDimensions(stitchWidthMm, stitchHeightMm, baseStandard)
+    }
+
+    private fun calibrateFromDimensions(
+        stitchWidthMm: Float,
+        stitchHeightMm: Float,
+        baseStandard: YarnGaugeStandard
+    ): Result<TensionCalibrationResult> {
         if (stitchWidthMm < MIN_STITCH_MM || stitchWidthMm > MAX_STITCH_MM) {
             return Result.failure(
                 IllegalArgumentException("El ancho de punto calculado ($stitchWidthMm mm) está fuera del rango válido [$MIN_STITCH_MM, $MAX_STITCH_MM] mm.")
@@ -66,33 +91,6 @@ object SwatchCalibrator {
                 heightDeviationPercent = heightDev,
                 isWithinStandardTolerance = isWithinTolerance
             )
-        )
-    }
-
-    /**
-     * Calibra la tensión a partir de una muestra clásica de 10x10 cm,
-     * donde el usuario cuenta cuántos puntos y vueltas caben en 10 cm.
-     */
-    fun calibrateFrom10x10Cm(
-        stitchesIn10Cm: Float,
-        roundsIn10Cm: Float,
-        baseStandard: YarnGaugeStandard = YarnGaugeRegistry.DEFAULT_STANDARD
-    ): Result<TensionCalibrationResult> {
-        if (stitchesIn10Cm <= 0f || roundsIn10Cm <= 0f) {
-            return Result.failure(IllegalArgumentException("El número de puntos y vueltas debe ser mayor que 0"))
-        }
-
-        val stitchWidthMm = 100f / stitchesIn10Cm
-        val stitchHeightMm = 100f / roundsIn10Cm
-
-        return calibrate(
-            input = TensionSwatchInput(
-                measuredWidthCm = 10f,
-                measuredHeightCm = 10f,
-                stitchesCount = stitchesIn10Cm.toInt().coerceAtLeast(1),
-                roundsCount = roundsIn10Cm.toInt().coerceAtLeast(1)
-            ),
-            baseStandard = baseStandard
         )
     }
 }
