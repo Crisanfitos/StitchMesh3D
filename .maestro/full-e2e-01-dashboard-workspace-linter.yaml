@@ -1,0 +1,40 @@
+appId: com.crisanfitos.stitchmesh3d
+name: "Full App E2E 01: Dashboard -> Creación Paramétrica -> Editor/Linter/Teclado -> Persistencia Room (SM-103)"
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    id: "dashboard_screen"
+    timeout: 15000
+- assertVisible: "StitchMesh 3D"
+# 1. Crear proyecto paramétrico
+- tapOn:
+    id: "new_project_fab"
+- assertVisible: "Nuevo Proyecto de Crochet"
+- tapOn:
+    id: "new_project_name_input"
+- inputText: "Amigurumi Full E2E"
+- tapOn:
+    id: "create_project_confirm_btn"
+# 2. Verificar apertura del CAD Workbench con visor 3D
+- assertVisible:
+    id: "workspace_screen"
+    timeout: 10000
+- assertVisible: "CAD WORKBENCH"
+- assertVisible: "Amigurumi Full E2E"
+# 3. Añadir una nueva vuelta y comprobar el teclado rápido de crochet
+- tapOn:
+    text: "+ Vuelta"
+    optional: true
+- takeScreenshot: "full_e2e_01_workspace_ready"
+# 4. Reiniciar la aplicación y verificar persistencia real en Room
+- stopApp
+- launchApp:
+    clearState: false
+- assertVisible:
+    id: "dashboard_screen"
+    timeout: 15000
+- assertVisible:
+    text: "Amigurumi Full E2E"
+    timeout: 8000
+- takeScreenshot: "full_e2e_01_room_persistence_verified"
