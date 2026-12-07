@@ -23,6 +23,9 @@ interface ProjectPartDao {
     @Query("SELECT * FROM project_parts WHERE project_id = :projectId ORDER BY sort_order ASC")
     fun getPartsForProjectFlow(projectId: String): Flow<List<ProjectPartEntity>>
 
+    @Query("SELECT id FROM project_parts WHERE project_id = :projectId")
+    suspend fun getPartIdsForProject(projectId: String): List<String>
+
     @Query("SELECT * FROM project_parts WHERE id = :id")
     suspend fun getPartById(id: String): ProjectPartEntity?
 }

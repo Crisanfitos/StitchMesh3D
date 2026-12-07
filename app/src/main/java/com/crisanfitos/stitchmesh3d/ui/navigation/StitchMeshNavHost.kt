@@ -18,6 +18,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -91,6 +92,7 @@ fun StitchMeshNavHost(
             )
         ) { backStackEntry ->
             val projectId = backStackEntry.arguments?.getString(StitchMeshDestination.Workspace.ARG_PROJECT_ID)
+            val workspaceViewModel: com.crisanfitos.stitchmesh3d.ui.workspace.WorkspaceViewModel = hiltViewModel()
             com.crisanfitos.stitchmesh3d.ui.workspace.WorkspaceScreen(
                 projectId = projectId,
                 onBackToDashboard = {
@@ -102,14 +104,17 @@ fun StitchMeshNavHost(
                 onNavigateToAssembly = {
                     val targetId = projectId ?: "amigurumi-project"
                     navController.navigate(StitchMeshDestination.Assembly.createRoute(targetId))
-                }
+                },
+                viewModel = workspaceViewModel
             )
         }
 
         // 4. Calibración de Tensión (10x10 cm Swatch) & Comparativa Paramétrica
         composable(route = StitchMeshDestination.TensionCalibration.route) {
+            val tensionViewModel: com.crisanfitos.stitchmesh3d.ui.tension.TensionViewModel = hiltViewModel()
             com.crisanfitos.stitchmesh3d.ui.tension.TensionCalibratorScreen(
-                onBackClick = { navController.popBackStack() }
+                onBackClick = { navController.popBackStack() },
+                viewModel = tensionViewModel
             )
         }
 
@@ -124,9 +129,11 @@ fun StitchMeshNavHost(
             )
         ) { backStackEntry ->
             val projectId = backStackEntry.arguments?.getString(StitchMeshDestination.Assembly.ARG_PROJECT_ID)
+            val assemblyViewModel: com.crisanfitos.stitchmesh3d.ui.assembly.AssemblyViewModel = hiltViewModel()
             com.crisanfitos.stitchmesh3d.ui.assembly.MultiPartAssemblyScreen(
                 projectId = projectId,
-                onBackClick = { navController.popBackStack() }
+                onBackClick = { navController.popBackStack() },
+                viewModel = assemblyViewModel
             )
         }
     }

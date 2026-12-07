@@ -96,8 +96,15 @@ class WorkspaceViewModel @Inject constructor(
         viewModelScope.launch(defaultDispatcher) {
             try {
                 val existing = repo.getProjectById(stateSnapshot.projectId)
+                val existingPartsById = existing?.parts?.associateBy { it.id }.orEmpty()
+                val sessionTransforms = ProjectPartsSessionStore
+                    .getSnapshot(stateSnapshot.projectId)
+                    ?.transformsByPartId
+                    .orEmpty()
                 val now = System.currentTimeMillis()
                 val partsToPersist = stateSnapshot.parts.mapIndexed { idx, p ->
+                    val existingPart = existingPartsById[p.id]
+                    val sessionTransform = sessionTransforms[p.id]
                     val rounds = stateSnapshot.roundsByPartId[p.id]?.mapIndexed { rIdx, r ->
                         PatternRound(
                             id = if (r.id.isNotBlank()) r.id else UUID.randomUUID().toString(),
@@ -119,8 +126,14 @@ class WorkspaceViewModel @Inject constructor(
                         name = p.name,
                         topologyType = p.topologyType,
                         sortOrder = idx,
+                        transformPositionX = sessionTransform?.posX ?: existingPart?.transformPositionX ?: 0f,
+                        transformPositionY = sessionTransform?.posY ?: existingPart?.transformPositionY ?: 0f,
+                        transformPositionZ = sessionTransform?.posZ ?: existingPart?.transformPositionZ ?: 0f,
+                        transformRotationX = sessionTransform?.rotX ?: existingPart?.transformRotationX ?: 0f,
+                        transformRotationY = sessionTransform?.rotY ?: existingPart?.transformRotationY ?: 0f,
+                        transformRotationZ = sessionTransform?.rotZ ?: existingPart?.transformRotationZ ?: 0f,
                         isValid = p.isValid,
-                        createdAt = now,
+                        createdAt = existingPart?.createdAt ?: now,
                         rounds = rounds
                     )
                 }
