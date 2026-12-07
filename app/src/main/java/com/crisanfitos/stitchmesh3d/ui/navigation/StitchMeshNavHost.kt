@@ -25,7 +25,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.crisanfitos.stitchmesh3d.StitchMeshWorkbenchScreen
 import com.crisanfitos.stitchmesh3d.ui.dashboard.DashboardScreen
 import com.crisanfitos.stitchmesh3d.ui.dashboard.DashboardViewModel
 import com.crisanfitos.stitchmesh3d.ui.splash.SplashScreen
