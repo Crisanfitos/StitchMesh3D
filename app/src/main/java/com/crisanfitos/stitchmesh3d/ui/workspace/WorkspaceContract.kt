@@ -16,6 +16,8 @@ data class WorkspaceState(
     val projectTitle: String = "Zorro Amigurumi",
     val hookSizeMm: Float = 3.5f,
     val yarnWeightName: String = "#4 Worsted",
+    val customStitchWidthMm: Float? = null,
+    val customStitchHeightMm: Float? = null,
     val parts: List<ProjectPartUiModel> = listOf(
         ProjectPartUiModel("p1", "Cabeza", 3, "#E06D53", sortOrder = 0),
         ProjectPartUiModel("p2", "Cuerpo", 1, "#F2C94C", sortOrder = 1),

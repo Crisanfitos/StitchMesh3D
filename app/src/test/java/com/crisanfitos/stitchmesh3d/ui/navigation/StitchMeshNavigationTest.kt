@@ -15,7 +15,9 @@ class StitchMeshNavigationTest {
         assertEquals("splash", StitchMeshDestination.Splash.route)
         assertEquals("dashboard", StitchMeshDestination.Dashboard.route)
         assertEquals("workspace/{projectId}", StitchMeshDestination.Workspace.route)
-        assertEquals("tension_calibration", StitchMeshDestination.TensionCalibration.route)
+        assertEquals("tension_calibration?projectId={projectId}", StitchMeshDestination.TensionCalibration.route)
+        assertEquals("tension_calibration", StitchMeshDestination.TensionCalibration.createRoute(null))
+        assertEquals("tension_calibration?projectId=proj-1", StitchMeshDestination.TensionCalibration.createRoute("proj-1"))
     }
 
     @Test

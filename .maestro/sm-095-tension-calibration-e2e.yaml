@@ -1,0 +1,28 @@
+appId: com.crisanfitos.stitchmesh3d
+name: "SM-095 E2E: Calibrador de Muestra de Tensión conectado a proyecto Room y malla 3D"
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    text: "Mis Proyectos"
+    timeout: 15000
+- tapOn:
+    id: "dashboard_fab_new_project"
+- tapOn:
+    id: "project_title_input"
+- inputText: "Calibracion E2E"
+- tapOn:
+    id: "create_project_confirm_btn"
+- assertVisible:
+    text: "Calibracion E2E"
+    timeout: 8000
+- tapOn:
+    id: "workspace_tension_btn"
+- assertVisible:
+    id: "tension_screen"
+    timeout: 8000
+- tapOn:
+    id: "tension_apply_btn"
+- assertVisible:
+    text: "Calibracion E2E"
+    timeout: 8000

@@ -64,9 +64,14 @@ import com.crisanfitos.stitchmesh3d.ui.theme.StitchMeshTextSecondary
 @Composable
 fun TensionCalibratorScreen(
     onBackClick: () -> Unit,
+    projectId: String? = null,
     viewModel: TensionViewModel = viewModel(),
     modifier: Modifier = Modifier
 ) {
+    LaunchedEffect(projectId) {
+        viewModel.processIntent(TensionIntent.LoadProject(projectId))
+    }
+
     val state by viewModel.state.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 

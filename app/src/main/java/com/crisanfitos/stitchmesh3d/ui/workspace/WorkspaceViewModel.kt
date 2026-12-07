@@ -199,6 +199,8 @@ class WorkspaceViewModel @Inject constructor(
                         projectTitle = repoProject.title,
                         hookSizeMm = repoProject.hookSizeMm,
                         yarnWeightName = repoProject.yarnWeightCategory.displayName,
+                        customStitchWidthMm = repoProject.customStitchWidthMm,
+                        customStitchHeightMm = repoProject.customStitchHeightMm,
                         parts = uiParts,
                         roundsByPartId = roundsMap,
                         selectedPartId = firstPartId,
@@ -256,6 +258,7 @@ class WorkspaceViewModel @Inject constructor(
 
             is WorkspaceIntent.SyncFromSession -> {
                 applySessionSnapshotIfAvailable(_state.value.projectId)
+                refreshCustomTensionFromRepository(_state.value.projectId)
             }
 
             is WorkspaceIntent.EditRoundInstruction -> {
@@ -715,6 +718,29 @@ class WorkspaceViewModel @Inject constructor(
         recalculateAndRebuildMesh(updatedRounds, peelLimit)
     }
 
+    private fun refreshCustomTensionFromRepository(projectId: String) {
+        val repo = projectRepository ?: return
+        if (projectId.isBlank()) return
+        viewModelScope.launch {
+            val project = withContext(defaultDispatcher) {
+                runCatching { repo.getProjectById(projectId) }.getOrNull()
+            } ?: return@launch
+
+            val current = _state.value
+            if (current.customStitchWidthMm != project.customStitchWidthMm ||
+                current.customStitchHeightMm != project.customStitchHeightMm
+            ) {
+                _state.update {
+                    it.copy(
+                        customStitchWidthMm = project.customStitchWidthMm,
+                        customStitchHeightMm = project.customStitchHeightMm
+                    )
+                }
+                recalculateAndRebuildMesh(_state.value.rounds)
+            }
+        }
+    }
+
     private fun recalculateAndRebuildMesh(
         updatedRounds: List<RoundItemUiModel>,
         peelLimit: Int? = null
@@ -771,14 +797,17 @@ class WorkspaceViewModel @Inject constructor(
             if (!hasErrors && effectiveRounds.isNotEmpty()) {
                 val meshResult = withContext(defaultDispatcher) {
                     try {
+                        val stitchWidthMm = _state.value.customStitchWidthMm?.takeIf { it > 0f } ?: (hookMm * 1.1f)
+                        val stitchHeightMm = _state.value.customStitchHeightMm?.takeIf { it > 0f } ?: (hookMm * 1.25f)
+                        val stitchThicknessMm = stitchWidthMm * 0.5f
                         val gauge = YarnGaugeStandard(
                             id = 1,
                             yarnWeightCategory = YarnWeightCategory.MEDIUM,
                             categoryName = yarnName,
                             hookSizeMm = hookMm,
-                            stitchWidthMm = hookMm * 1.1f,
-                            stitchHeightMm = hookMm * 1.25f,
-                            stitchThicknessMm = hookMm * 0.55f
+                            stitchWidthMm = stitchWidthMm,
+                            stitchHeightMm = stitchHeightMm,
+                            stitchThicknessMm = stitchThicknessMm
                         )
                         val currentTopology = _state.value.parts.find { it.id == _state.value.selectedPartId }?.topologyType
                             ?: PartTopologyType.CLOSED_FILLED
