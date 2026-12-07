@@ -1,0 +1,366 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "eaa1017e35566c3d14e87e3ad8aefbba",
+    "entities": [
+      {
+        "tableName": "projects",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `title` TEXT NOT NULL, `description` TEXT, `structure_type` TEXT NOT NULL, `yarn_weight_category` INTEGER NOT NULL, `hook_size_mm` REAL NOT NULL, `custom_stitch_width_mm` REAL, `custom_stitch_height_mm` REAL, `is_valid` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, `updated_at` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "description",
+            "columnName": "description",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "structureType",
+            "columnName": "structure_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "yarnWeightCategory",
+            "columnName": "yarn_weight_category",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hookSizeMm",
+            "columnName": "hook_size_mm",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "customStitchWidthMm",
+            "columnName": "custom_stitch_width_mm",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "customStitchHeightMm",
+            "columnName": "custom_stitch_height_mm",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "isValid",
+            "columnName": "is_valid",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updated_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "project_parts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `project_id` TEXT NOT NULL, `name` TEXT NOT NULL, `topology_type` TEXT NOT NULL, `sort_order` INTEGER NOT NULL, `transform_pos_x` REAL NOT NULL, `transform_pos_y` REAL NOT NULL, `transform_pos_z` REAL NOT NULL, `transform_rot_x` REAL NOT NULL, `transform_rot_y` REAL NOT NULL, `transform_rot_z` REAL NOT NULL, `is_valid` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`project_id`) REFERENCES `projects`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "projectId",
+            "columnName": "project_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "topologyType",
+            "columnName": "topology_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sortOrder",
+            "columnName": "sort_order",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "transformPosX",
+            "columnName": "transform_pos_x",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "transformPosY",
+            "columnName": "transform_pos_y",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "transformPosZ",
+            "columnName": "transform_pos_z",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "transformRotX",
+            "columnName": "transform_rot_x",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "transformRotY",
+            "columnName": "transform_rot_y",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "transformRotZ",
+            "columnName": "transform_rot_z",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isValid",
+            "columnName": "is_valid",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_project_parts_project_id",
+            "unique": false,
+            "columnNames": [
+              "project_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_project_parts_project_id` ON `${TABLE_NAME}` (`project_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "projects",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "project_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "pattern_rounds",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `part_id` TEXT NOT NULL, `round_number` INTEGER NOT NULL, `raw_instruction` TEXT NOT NULL, `color_hex` TEXT NOT NULL, `consumed_stitches` INTEGER NOT NULL, `produced_stitches` INTEGER NOT NULL, `declared_stitches` INTEGER, `is_valid` INTEGER NOT NULL, `error_message` TEXT, `created_at` INTEGER NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`part_id`) REFERENCES `project_parts`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "partId",
+            "columnName": "part_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "roundNumber",
+            "columnName": "round_number",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rawInstruction",
+            "columnName": "raw_instruction",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "colorHex",
+            "columnName": "color_hex",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "consumedStitches",
+            "columnName": "consumed_stitches",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "producedStitches",
+            "columnName": "produced_stitches",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "declaredStitches",
+            "columnName": "declared_stitches",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "isValid",
+            "columnName": "is_valid",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "errorMessage",
+            "columnName": "error_message",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_pattern_rounds_part_id",
+            "unique": false,
+            "columnNames": [
+              "part_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_pattern_rounds_part_id` ON `${TABLE_NAME}` (`part_id`)"
+          },
+          {
+            "name": "index_pattern_rounds_part_id_round_number",
+            "unique": true,
+            "columnNames": [
+              "part_id",
+              "round_number"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_pattern_rounds_part_id_round_number` ON `${TABLE_NAME}` (`part_id`, `round_number`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "project_parts",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "part_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "yarn_gauge_standards",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `yarn_weight_category` INTEGER NOT NULL, `category_name` TEXT NOT NULL, `hook_size_mm` REAL NOT NULL, `stitch_width_mm` REAL NOT NULL, `stitch_height_mm` REAL NOT NULL, `stitch_thickness_mm` REAL NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "yarnWeightCategory",
+            "columnName": "yarn_weight_category",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "categoryName",
+            "columnName": "category_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hookSizeMm",
+            "columnName": "hook_size_mm",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stitchWidthMm",
+            "columnName": "stitch_width_mm",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stitchHeightMm",
+            "columnName": "stitch_height_mm",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stitchThicknessMm",
+            "columnName": "stitch_thickness_mm",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'eaa1017e35566c3d14e87e3ad8aefbba')"
+    ]
+  }
+}

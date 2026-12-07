@@ -33,7 +33,7 @@ object DatabaseModule {
             context,
             StitchMeshDatabase::class.java,
             StitchMeshDatabase.DATABASE_NAME
-        ).fallbackToDestructiveMigration(dropAllTables = true).build()
+        ).addMigrations(StitchMeshDatabase.MIGRATION_1_2).build()
     }
 
     @Provides

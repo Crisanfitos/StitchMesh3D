@@ -1,18 +1,18 @@
 package com.crisanfitos.stitchmesh3d.data.remote.auth
 
 import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import com.crisanfitos.stitchmesh3d.domain.model.AuthSession
 import com.crisanfitos.stitchmesh3d.domain.model.UserProfile
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.security.KeyStore
-import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.SecretKeySpec
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -25,50 +25,46 @@ interface SessionTokenEncryptor {
 }
 
 /**
- * Implementación de cifrado AES/GCM/NoPadding para tokens JWT (SM-089).
- * Utiliza Android KeyStore en tiempo de ejecución o derivación de clave segura en tests unitarios JVM.
+ * Implementación de cifrado AES/GCM/NoPadding para tokens JWT respaldada exclusivamente
+ * por AndroidKeyStore en producción (sin claves hardcodeadas ni fallback silencioso, SM-096).
+ *
+ * @param keyAlias Alias de la clave simétrica dentro de AndroidKeyStore.
+ * @param keyProvider Proveedor opcional inyectable únicamente para tests unitarios JVM.
  */
 class AesGcmSessionTokenEncryptor(
-    private val keyAlias: String = KEY_ALIAS_DEFAULT
+    private val keyAlias: String = KEY_ALIAS_DEFAULT,
+    private val keyProvider: (() -> SecretKey)? = null
 ) : SessionTokenEncryptor {
 
-    private val secretKey: SecretKey by lazy { getOrCreateKey() }
+    private val secretKey: SecretKey by lazy { keyProvider?.invoke() ?: getOrCreateAndroidKeyStoreKey() }
     private val secureRandom = SecureRandom()
 
-    private fun getOrCreateKey(): SecretKey {
-        return runCatching {
+    private fun getOrCreateAndroidKeyStoreKey(): SecretKey {
+        return try {
             val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
             if (keyStore.containsAlias(keyAlias)) {
                 val entry = keyStore.getEntry(keyAlias, null) as? KeyStore.SecretKeyEntry
                 entry?.secretKey
+                    ?: throw SecurityException("La entrada '$keyAlias' en AndroidKeyStore no es una SecretKeyEntry válida.")
             } else {
-                val keyGen = KeyGenerator.getInstance("AES", ANDROID_KEYSTORE)
-                // Usamos reflexión para evitar dependencias directas con KeyGenParameterSpec en JVM tests
-                val specClass = Class.forName("android.security.keystore.KeyGenParameterSpec\$Builder")
-                val purposes = 1 or 2 // PURPOSE_ENCRYPT | PURPOSE_DECRYPT
-                val builder = specClass.getConstructor(String::class.java, Int::class.javaPrimitiveType)
-                    .newInstance(keyAlias, purposes)
-
-                specClass.getMethod("setBlockModes", Array<String>::class.java)
-                    .invoke(builder, arrayOf("GCM"))
-                specClass.getMethod("setEncryptionPaddings", Array<String>::class.java)
-                    .invoke(builder, arrayOf("NoPadding"))
-                specClass.getMethod("setKeySize", Int::class.javaPrimitiveType)
-                    .invoke(builder, 256)
-
-                val spec = specClass.getMethod("build").invoke(builder)
-                keyGen.javaClass.getMethod("init", java.security.spec.AlgorithmParameterSpec::class.java)
-                    .invoke(keyGen, spec)
+                val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+                val spec = KeyGenParameterSpec.Builder(
+                    keyAlias,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+                )
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build()
+                keyGen.init(spec)
                 keyGen.generateKey()
             }
-        }.getOrNull() ?: fallbackJvmKey()
-    }
-
-    private fun fallbackJvmKey(): SecretKey {
-        // Clave AES-256 determinista para entornos de prueba JVM donde AndroidKeyStore no está disponible
-        val digest = MessageDigest.getInstance("SHA-256")
-        val keyBytes = digest.digest("StitchMesh3D_Secure_Session_Salt_$keyAlias".toByteArray(Charsets.UTF_8))
-        return SecretKeySpec(keyBytes, "AES")
+        } catch (t: Throwable) {
+            throw SecurityException(
+                "AndroidKeyStore no disponible o inaccesible para proteger tokens de sesión.",
+                t
+            )
+        }
     }
 
     override fun encrypt(plainText: String): String {
