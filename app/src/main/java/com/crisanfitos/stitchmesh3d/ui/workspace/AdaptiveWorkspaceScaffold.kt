@@ -142,6 +142,7 @@ fun AdaptiveWorkspaceScaffold(
     newlyCreatedRoundId: String? = null,
     onConsumeFocus: (() -> Unit)? = null,
     meshGeometry: MeshGeometry? = null,
+    onPeelRoundChanged: ((Int) -> Unit)? = null,
     viewportContent: (@Composable () -> Unit)? = null
 ) {
     var internalSelectedRoundId by remember {
@@ -168,9 +169,13 @@ fun AdaptiveWorkspaceScaffold(
         previousRoundCount = rounds.size
     }
 
-    val viewportViewModel = remember { ViewportViewModel() }
+    val viewportViewModel: ViewportViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
     val viewportState by viewportViewModel.state.collectAsState()
     var isFullscreenViewport by remember { mutableStateOf(false) }
+
+    LaunchedEffect(viewportState.currentPeelRound) {
+        onPeelRoundChanged?.invoke(viewportState.currentPeelRound)
+    }
 
     LaunchedEffect(rounds, hookSizeMm, yarnWeightName, viewportState.currentPeelRound, meshGeometry) {
         viewportViewModel.processIntent(
