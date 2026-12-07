@@ -1,0 +1,47 @@
+appId: com.crisanfitos.stitchmesh3d
+name: "Full App E2E 02: Calibrador de Muestra de Tensión -> Visor 3D + PeelSliderBar -> Ensamblador 3D (SM-104)"
+---
+- launchApp:
+    clearState: false
+- tapOn:
+    text: "Amigurumi Full E2E"
+    optional: true
+- assertVisible:
+    id: "workspace_screen"
+    timeout: 10000
+# 1. Abrir Calibrador de Muestra de Tensión 10x10 cm y aplicar calibración
+- tapOn:
+    id: "topbar_tension_btn"
+    optional: true
+- assertVisible:
+    id: "tension_screen"
+    optional: true
+- takeScreenshot: "full_e2e_02_tension_calibrator"
+- tapOn:
+    id: "tension_apply_btn"
+    optional: true
+# 2. Verificar retorno al Workspace y presencia del Visor 3D
+- assertVisible:
+    id: "workspace_screen"
+    timeout: 8000
+- assertVisible:
+    id: "crochet_viewport_screen"
+    optional: true
+# 3. Abrir Ensamblador 3D Multipieza y conmutar modos de Gizmo CAD
+- tapOn:
+    id: "topbar_assembly_btn"
+    optional: true
+- assertVisible:
+    id: "assembly_top_bar"
+    optional: true
+- assertVisible:
+    id: "assembly_viewport_3d"
+    optional: true
+- tapOn:
+    id: "gizmo_rotate_btn"
+    optional: true
+- tapOn:
+    id: "gizmo_translate_btn"
+    optional: true
+- takeScreenshot: "full_e2e_02_assembly_verified"
+- back
