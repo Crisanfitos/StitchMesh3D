@@ -95,6 +95,7 @@ fun WorkspaceScreen(
         newlyCreatedRoundId = state.newlyCreatedRoundId,
         onConsumeFocus = { viewModel.processIntent(WorkspaceIntent.ConsumeInitialFocus) },
         meshGeometry = state.meshGeometry,
+        onPeelRoundChanged = { round -> viewModel.processIntent(WorkspaceIntent.SelectPeelRound(round)) },
         modifier = modifier
     )
 

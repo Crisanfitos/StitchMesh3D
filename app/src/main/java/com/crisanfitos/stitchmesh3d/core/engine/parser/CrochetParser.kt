@@ -36,8 +36,8 @@ object CrochetParser {
             )
         }
 
-        // 2. Filtrar comas y el conteo declarado final para la construcción del árbol
-        val tokens = lexerResult.tokens.filter { it !is CrochetToken.Comma && it !is CrochetToken.DeclaredCount }
+        // 2. Filtrar el conteo declarado final preservando Comas como separadores explícitos de cláusulas (SM-097)
+        val tokens = lexerResult.tokens.filter { it !is CrochetToken.DeclaredCount }
 
         var cursor = 0
         var activeColor: String? = null
@@ -130,23 +130,10 @@ object CrochetParser {
                     if (groupErr != null) errors.add(groupErr)
                     cursor = newCursor
 
-                    // Comprobar si hay multiplicador a continuación ('* N', 'x N' o 'N')
-                    var times = 1
-                    if (cursor < tokens.size) {
-                        val after = tokens[cursor]
-                        if (after is CrochetToken.Multiply) {
-                            cursor++
-                            if (cursor < tokens.size && tokens[cursor] is CrochetToken.Number) {
-                                times = (tokens[cursor] as CrochetToken.Number).value
-                                cursor++
-                            } else {
-                                errors.add(ParseError("Operador de multiplicación '*' sin número de repeticiones", after.startIndex, after.endIndex))
-                            }
-                        } else if (after is CrochetToken.Number) {
-                            times = after.value
-                            cursor++
-                        }
-                    }
+                    // Comprobar si hay multiplicador a continuación ('* N', 'x N' o 'N' sin coma y sin puntada siguiente)
+                    val (times, nextCursor, multErr) = parsePostBracketMultiplier(tokens, cursor)
+                    if (multErr != null) errors.add(multErr)
+                    cursor = nextCursor
 
                     if (times > 1) {
                         nodes.add(CrochetAstNode.RepeatNode(children = groupNodes, times = times, colorHex = activeColor))
@@ -195,6 +182,45 @@ object CrochetParser {
         val error: ParseError?
     )
 
+    private data class MultiplierResult(
+        val times: Int,
+        val newCursor: Int,
+        val error: ParseError?
+    )
+
+    private fun parsePostBracketMultiplier(
+        tokens: List<CrochetToken>,
+        startCursor: Int
+    ): MultiplierResult {
+        if (startCursor >= tokens.size) return MultiplierResult(1, startCursor, null)
+        val after = tokens[startCursor]
+        return when (after) {
+            is CrochetToken.Comma -> MultiplierResult(1, startCursor, null)
+            is CrochetToken.Multiply -> {
+                val numCursor = startCursor + 1
+                if (numCursor < tokens.size && tokens[numCursor] is CrochetToken.Number) {
+                    MultiplierResult((tokens[numCursor] as CrochetToken.Number).value, numCursor + 1, null)
+                } else {
+                    MultiplierResult(
+                        1,
+                        numCursor,
+                        ParseError("Operador de multiplicación '*' sin número de repeticiones", after.startIndex, after.endIndex)
+                    )
+                }
+            }
+            is CrochetToken.Number -> {
+                val peek = tokens.getOrNull(startCursor + 1)
+                val followedByStitchOrModifier = peek is CrochetToken.StitchToken || peek is CrochetToken.ModifierToken
+                if (followedByStitchOrModifier) {
+                    MultiplierResult(1, startCursor, null)
+                } else {
+                    MultiplierResult(after.value, startCursor + 1, null)
+                }
+            }
+            else -> MultiplierResult(1, startCursor, null)
+        }
+    }
+
     private fun parseGroup(
         tokens: List<CrochetToken>,
         startCursor: Int,
@@ -208,6 +234,11 @@ object CrochetParser {
         while (cursor < tokens.size) {
             val token = tokens[cursor]
 
+            if (token is CrochetToken.Comma) {
+                cursor++
+                continue
+            }
+
             if (token is CrochetToken.BracketClose && token.isSquare == isSquare) {
                 return GroupResult(nodes = nodes, newCursor = cursor + 1, error = null)
             }
@@ -218,17 +249,36 @@ object CrochetParser {
                 continue
             }
 
-            // Subgrupo recursivo
+            // Subgrupo recursivo con soporte de multiplicador post-corchete (SM-097)
             if (token is CrochetToken.BracketOpen) {
                 cursor++
                 val (innerNodes, newCursor, innerErr) = parseGroup(tokens, cursor, token.isSquare, groupColor)
                 if (innerErr != null) return GroupResult(nodes, newCursor, innerErr)
                 cursor = newCursor
-                nodes.addAll(innerNodes)
+                val (times, afterMultCursor, multErr) = parsePostBracketMultiplier(tokens, cursor)
+                if (multErr != null) return GroupResult(nodes, afterMultCursor, multErr)
+                cursor = afterMultCursor
+                if (times > 1) {
+                    nodes.add(CrochetAstNode.RepeatNode(children = innerNodes, times = times, colorHex = groupColor))
+                } else {
+                    nodes.addAll(innerNodes)
+                }
                 continue
             }
 
             if (token is CrochetToken.Number) {
+                // Prefijo multiplicador antes de subgrupo dentro de corchetes (ej. "2 * [1 pb, 1 aum]")
+                if (cursor + 2 < tokens.size && tokens[cursor + 1] is CrochetToken.Multiply && tokens[cursor + 2] is CrochetToken.BracketOpen) {
+                    val times = token.value
+                    val openToken = tokens[cursor + 2] as CrochetToken.BracketOpen
+                    cursor += 3
+                    val (innerNodes, newCursor, innerErr) = parseGroup(tokens, cursor, openToken.isSquare, groupColor)
+                    if (innerErr != null) return GroupResult(nodes, newCursor, innerErr)
+                    cursor = newCursor
+                    nodes.add(CrochetAstNode.RepeatNode(children = innerNodes, times = times, colorHex = groupColor))
+                    continue
+                }
+
                 val count = token.value
                 cursor++
                 if (cursor < tokens.size) {

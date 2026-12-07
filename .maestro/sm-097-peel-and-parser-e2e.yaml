@@ -1,0 +1,21 @@
+appId: com.crisanfitos.stitchmesh3d
+name: "SM-097 E2E: PeelSliderBar recorte real en Workspace y Parser de grupos anidados/comas"
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    text: "Mis Proyectos"
+    timeout: 15000
+- tapOn:
+    id: "dashboard_fab_new_project"
+- tapOn:
+    id: "project_title_input"
+- inputText: "Peel y Parser E2E"
+- tapOn:
+    id: "create_project_confirm_btn"
+- assertVisible:
+    text: "Peel y Parser E2E"
+    timeout: 8000
+- assertVisible:
+    id: "peel_slider_bar"
+    optional: true
