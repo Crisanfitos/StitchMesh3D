@@ -24,12 +24,21 @@ import org.json.JSONObject
 interface SupabasePostgrestSyncGateway {
     suspend fun fetchRemoteProjects(accessToken: String, userId: String): List<Project>
     suspend fun upsertProjectGraph(accessToken: String, userId: String, project: Project)
+    suspend fun deleteRemoteProject(accessToken: String, projectId: String) {}
 }
 
 @Singleton
 class HttpUrlSupabasePostgrestSyncGateway @Inject constructor(
     private val config: SupabaseConfig
 ) : SupabasePostgrestSyncGateway {
+
+    override suspend fun deleteRemoteProject(accessToken: String, projectId: String) {
+        executeRequest(
+            method = "DELETE",
+            url = "${config.restEndpointUrl}/projects?id=eq.$projectId",
+            accessToken = accessToken
+        )
+    }
 
     override suspend fun fetchRemoteProjects(accessToken: String, userId: String): List<Project> {
         val raw = executeRequest(
