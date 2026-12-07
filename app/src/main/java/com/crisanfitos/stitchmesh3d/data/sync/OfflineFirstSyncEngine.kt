@@ -22,6 +22,7 @@ import kotlinx.coroutines.withContext
 interface SyncEngine {
     val syncStatus: StateFlow<SyncStatus>
     fun markPendingChanges()
+    fun recordProjectDeletion(projectId: String) {}
     suspend fun syncAllProjects(): Result<SyncReport>
 }
 
@@ -40,9 +41,19 @@ class OfflineFirstSyncEngine @Inject constructor(
     private val _syncStatus = MutableStateFlow(SyncStatus.SYNCED)
     override val syncStatus: StateFlow<SyncStatus> = _syncStatus.asStateFlow()
 
+    // Tombstones locales de proyectos eliminados para propagar borrado a Supabase sin resurrección (SM-100)
+    private val pendingDeletions: MutableSet<String> = java.util.Collections.synchronizedSet(LinkedHashSet())
+
     override fun markPendingChanges() {
         if (_syncStatus.value != SyncStatus.IN_PROGRESS) {
             _syncStatus.value = SyncStatus.PENDING
+        }
+    }
+
+    override fun recordProjectDeletion(projectId: String) {
+        if (projectId.isNotBlank()) {
+            pendingDeletions.add(projectId)
+            markPendingChanges()
         }
     }
 
@@ -80,8 +91,13 @@ class OfflineFirstSyncEngine @Inject constructor(
                     }
 
                     local == null && remote != null -> {
-                        projectRepository.insertOrUpdateProject(remote)
-                        downloaded++
+                        if (pendingDeletions.contains(projectId)) {
+                            syncGateway.deleteRemoteProject(accessToken, projectId)
+                            pendingDeletions.remove(projectId)
+                        } else {
+                            projectRepository.insertOrUpdateProject(remote)
+                            downloaded++
+                        }
                     }
 
                     local != null && remote != null -> {
@@ -102,6 +118,9 @@ class OfflineFirstSyncEngine @Inject constructor(
                     }
                 }
             }
+
+            // Limpiar tombstones de proyectos ya inexistentes en ambos lados
+            pendingDeletions.removeAll { id -> id !in localProjects && id !in remoteProjects }
 
             _syncStatus.value = SyncStatus.SYNCED
             SyncReport(

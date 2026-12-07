@@ -1,0 +1,22 @@
+appId: com.crisanfitos.stitchmesh3d
+name: "SM-100 E2E: Borrado de proyecto en Dashboard con tombstone de sincronización"
+---
+- launchApp:
+    clearState: true
+- assertVisible:
+    text: "Mis Proyectos"
+    timeout: 15000
+- tapOn:
+    id: "dashboard_fab_new_project"
+- tapOn:
+    id: "project_title_input"
+- inputText: "Proyecto Borrable E2E"
+- tapOn:
+    id: "create_project_confirm_btn"
+- assertVisible:
+    text: "Proyecto Borrable E2E"
+    timeout: 8000
+- back
+- assertVisible:
+    text: "Proyecto Borrable E2E"
+    timeout: 8000

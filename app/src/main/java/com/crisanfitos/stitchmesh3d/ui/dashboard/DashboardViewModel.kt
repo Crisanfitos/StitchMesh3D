@@ -13,6 +13,7 @@ import com.crisanfitos.stitchmesh3d.domain.repository.AuthRepository
 import com.crisanfitos.stitchmesh3d.domain.repository.ProjectRepository
 import com.crisanfitos.stitchmesh3d.ui.dashboard.components.ProjectCardUiModel
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -52,8 +53,11 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
+    private var observeProjectsJob: Job? = null
+
     private fun observeProjects() {
-        viewModelScope.launch {
+        observeProjectsJob?.cancel()
+        observeProjectsJob = viewModelScope.launch {
             projectRepository.getAllProjectsFlow()
                 .catch { error ->
                     setState { copy(isLoading = false, errorMessage = error.localizedMessage) }
@@ -249,6 +253,7 @@ class DashboardViewModel @Inject constructor(
             )
 
             projectRepository.insertOrUpdateProject(newProject)
+            syncEngine?.markPendingChanges()
 
             setState { copy(isCreateProjectModalVisible = false) }
             sendEffect(DashboardEffect.NavigateToWorkspace(projectId))
@@ -258,6 +263,7 @@ class DashboardViewModel @Inject constructor(
     private fun deleteProject(projectId: String) {
         viewModelScope.launch {
             projectRepository.deleteProjectById(projectId)
+            syncEngine?.recordProjectDeletion(projectId)
             sendEffect(DashboardEffect.ShowMessage("Proyecto eliminado"))
         }
     }
