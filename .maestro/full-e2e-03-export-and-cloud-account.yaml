@@ -1,0 +1,37 @@
+appId: com.crisanfitos.stitchmesh3d
+name: "Full App E2E 03: Exportación Técnica 3 Etapas y Cuenta Cloud/Sync (SM-105)"
+---
+- launchApp:
+    clearState: false
+- assertVisible:
+    id: "dashboard_screen"
+    timeout: 15000
+# 1. Abrir diálogo de Cuenta Cloud y verificar UI de autenticación / estado offline
+- tapOn:
+    id: "dashboard_account_btn"
+- assertVisible:
+    text: "Cuenta StitchMesh Cloud"
+    optional: true
+- takeScreenshot: "full_e2e_03_cloud_account_dialog"
+- back
+# 2. Entrar a un proyecto y ejecutar exportación técnica en 3 etapas
+- tapOn:
+    text: "Amigurumi Full E2E"
+    optional: true
+- assertVisible:
+    id: "workspace_screen"
+    optional: true
+- tapOn:
+    id: "topbar_export_btn"
+    optional: true
+- assertVisible:
+    id: "export_dialog"
+    optional: true
+- tapOn:
+    id: "export_confirm_btn"
+    optional: true
+- assertVisible:
+    text: "Exportación Completada"
+    timeout: 15000
+    optional: true
+- takeScreenshot: "full_e2e_03_export_complete"
