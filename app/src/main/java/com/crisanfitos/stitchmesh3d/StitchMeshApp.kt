@@ -24,6 +24,9 @@ class StitchMeshApp : Application() {
             // En entornos JVM unit tests las librerías JNI de Filament no están presentes en host
         }
         runCatching {
+            com.crisanfitos.stitchmesh3d.core.geometry.PhotoStitchAssetLoader.preloadFromContext(this)
+        }
+        runCatching {
             SupabaseSyncCoroutineWorker.enqueuePeriodicSync(this)
         }
     }
